@@ -1,5 +1,5 @@
 """fit.py — parameter estimation (V4): adjust a study's run-time values to measured data.
-Version: 2026.11.19.9
+Version: 2026.11.22.1
 
 A study's `fit` key (study_format): params {path: {initial, min, max, scale}}, data {output: {t, y, sigma, unit,
 t_unit, weight} | {csv, t, y, ...}}, steady [{set, values, sigma}], starts, max_evaluations. The model is evaluated
@@ -621,30 +621,53 @@ def uncertainty(params: list[Param], x: np.ndarray, jac: np.ndarray, r: np.ndarr
         cond = float("inf")
     cov = s2 * np.linalg.pinv(jtj, rcond=1e-14)
     se_x = np.sqrt(np.clip(np.diag(cov), 0, None))
-    d = np.where(se_x > 0, se_x, 1.0)
+    # a column pinv cut away (the residual does not move with that parameter) has no error bar, not a zero one
+    norms = np.sqrt(np.diag(jtj))
+    flat = norms <= 1e-7 * max(float(np.max(norms)) if norms.size else 0.0, 1e-300)
+    se_x = np.where(flat, np.inf, se_x)
+    d = np.where((se_x > 0) & np.isfinite(se_x), se_x, 1.0)
     corr = cov / np.outer(d, d)
-    out, pairs = {}, []
+    out, pairs, loose = {}, [], []
     for i, p in enumerate(params):
         v = p.from_x(x[i])
-        if p.log:
-            se, ci = v * se_x[i], [math.exp(x[i] - 1.96 * se_x[i]), math.exp(x[i] + 1.96 * se_x[i])]
+        if p.log:          # a flat direction gives se_x of 1e3 and more: exp() overflows (fit_S45_70, spark2,
+            se, ci = v * se_x[i], [_exp(x[i] - 1.96 * se_x[i]), _exp(x[i] + 1.96 * se_x[i])]   # 2026-11-22)
         else:
             se, ci = se_x[i], [v - 1.96 * se_x[i], v + 1.96 * se_x[i]]
-        out[p.key] = {"value": float(v), "stderr": float(se), "ci95": [float(c) for c in ci]}
+        # constrained: the 95 % interval (in the fit's coordinates) narrower than min..max
+        span = p.to_x(p.hi) - p.to_x(p.lo)
+        con = bool(np.isfinite(se_x[i]) and 2 * 1.96 * se_x[i] < span)
+        if not con:
+            loose.append(p.key)
+        out[p.key] = {"value": float(v), "stderr": _num(se), "ci95": [_num(c) for c in ci], "constrained": con}
     for i in range(n):
         for j in range(i + 1, n):
             if abs(corr[i, j]) > CORR_LIMIT:
                 pairs.append([params[i].key, params[j].key, round(float(corr[i, j]), 4)])
-    ident = not pairs and cond < 1e12
+    ident = not pairs and not loose and cond < 1e12
     for i, p in enumerate(params):
         out[p.key]["separable"] = not any(p.key in pr[:2] for pr in pairs)
     return {"params": out, "correlation": {"names": [p.key for p in params],
                                            "matrix": [[round(float(c), 4) for c in row] for row in corr]},
-            "identifiable": ident, "not_separable": pairs, "condition": cond,
+            "identifiable": ident, "not_separable": pairs, "not_constrained": loose, "condition": _num(cond),
             "sigma_from": "the data's sigma" if absolute else "the residuals (reduced chi-square)",
             "residual_variance": s2,
             # with sigma: about 1 when the model fits within the noise; much more: misfit or sigma too small
             "chi2_reduced": float(r @ r) / max(m - n, 1) if absolute else None}
+
+
+def _exp(v: float) -> float:
+    """exp without OverflowError: inf past the float range (an interval without an upper end)."""
+    try:
+        return math.exp(v)
+    except OverflowError:
+        return math.inf
+
+
+def _num(v):
+    """A float for the result, None when it is not finite (JSON has no inf)."""
+    v = float(v)
+    return v if math.isfinite(v) else None
 
 
 class Stop(BaseException):
@@ -709,8 +732,8 @@ def optimize(params, series, steady, evaluate, starts: int, max_evaluations: int
                 raise Stop("max_evaluations")
             state["evaluations"] += 1
             state["start_evals"] += 1
-        vals = {p.key: p.from_x(float(xi)) for p, xi in zip(params, x)}
         try:
+            vals = {p.key: p.from_x(float(xi)) for p, xi in zip(params, x)}
             r = residuals(series, steady, evaluate(vals))
             if not np.all(np.isfinite(r)):
                 raise FitError("the run gave values that are not finite")
@@ -879,8 +902,14 @@ def run_fit(name, study, folder: Path, solver: str, timeout: float, cancel: Path
     res = best["res"]
     x = res.x
     values = {p.key: p.from_x(float(xi)) for p, xi in zip(params, x)}
-    unc = uncertainty(params, x, res.jac, res.fun, all(s.has_sigma for s in series) and
-                      all(p.has_sigma for p in steady), chi_factors(series, steady))
+    try:
+        unc = uncertainty(params, x, res.jac, res.fun, all(s.has_sigma for s in series) and
+                          all(p.has_sigma for p in steady), chi_factors(series, steady))
+    except Exception as exc:  # noqa: BLE001 (the values stand without their uncertainties)
+        unc = {"params": {p.key: {"value": p.from_x(float(xi)), "stderr": None, "ci95": [None, None],
+                                  "constrained": None, "separable": None} for p, xi in zip(params, x)},
+               "correlation": None, "identifiable": False, "not_separable": [], "not_constrained": [],
+               "condition": None, "uncertainty_error": f"{type(exc).__name__}: {exc}"[:300]}
     try:
         model = evaluate(values)
     except Exception as exc:  # noqa: BLE001
@@ -933,11 +962,19 @@ def run_fit(name, study, folder: Path, solver: str, timeout: float, cancel: Path
         out["reliable"] = False
         out["unreliable_because"] = why
     warns = list(out.get("warnings") or [])
-    if not unc["identifiable"]:
+    cond = unc.get("condition")
+    if unc["not_separable"] or (not unc["identifiable"] and not unc.get("not_constrained") and
+                                not unc.get("uncertainty_error")):
         warns.append("fit: parameters not separable from this data "
                      + (", ".join(f"{a} and {b} (correlation {c})" for a, b, c in unc["not_separable"])
-                        or f"(condition number {unc['condition']:.3g})")
+                        or (f"(condition number {cond:.3g})" if cond is not None else "(condition number inf)"))
                      + ": fix one of them, or add data that tells them apart")
+    if unc.get("not_constrained"):
+        warns.append("fit: " + ", ".join(unc["not_constrained"]) + " not constrained by this data (the 95 % interval "
+                     "is wider than min..max: the residual hardly changes with it there); fix it, narrow its range, or "
+                     "add data where it matters")
+    if unc.get("uncertainty_error"):
+        warns.append(f"fit: no uncertainties ({unc['uncertainty_error']}); the values stand")
     for k, u in unc["params"].items():
         if u["at_bound"]:
             warns.append(f"fit: {k} ended at a bound ({u['value']:g}): widen min/max if that is not physical")

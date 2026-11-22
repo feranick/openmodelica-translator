@@ -481,3 +481,36 @@ def test_stopping_where_runs_fail_is_unreliable(fake, monkeypatch):
     f = r["fit"]
     assert f["failed_evaluations"] > 0 and f["starts"][0]["failed_at_end"] > 0
     assert r["reliable"] is False and any("stopped where the model's runs fail" in w for w in r["unreliable_because"])
+
+
+def test_a_flat_log_parameter_gives_no_overflow():
+    """fit_S45_70 (spark2, 2026-11-22): a log parameter the residual hardly depends on gave se_x of 1e3 and more,
+    and exp(x + 1.96 se) ended the study with OverflowError. Now: an open interval (None), constrained False, not
+    identifiable."""
+    from openmodelica_translator.fit import Param, uncertainty
+    import json
+    ps = [Param("a", 1.0, 0.1, 10.0, True, 1.0), Param("b", 2.0, 0.0, 5.0, False, 2.0)]
+    for tiny in (1e-6, 0.0):            # se_x about 1e5 (exp overflows), and a column pinv cuts away (se 0 before)
+        J = np.array([[tiny, 1.0], [tiny, 2.0], [0.0, -1.0]])
+        u = uncertainty(ps, np.array([0.0, 2.0]), J, np.array([0.1, -0.1, 0.05]), False)
+        a, b = u["params"]["a"], u["params"]["b"]
+        assert a["ci95"][1] is None and not a["constrained"], (tiny, a)
+        assert b["constrained"] and b["ci95"][0] < 2.0 < b["ci95"][1]
+        assert u["not_constrained"] == ["a"] and not u["identifiable"]
+        json.dumps(u, allow_nan=False)                                      # valid JSON: no inf or nan
+
+
+def test_unconstrained_parameter_is_warned(tmp_path):
+    """A parameter the output does not depend on (a resistor straight across the source): the study ends with the
+    values, the parameter flagged not constrained and a warning."""
+    st = rc_fit()
+    st["components"]["Rx"] = {"kind": "resistor", "R": 50}
+    st["connect"].append(["V.p", "Rx.p"])
+    st["connect"].append(["Rx.n", "g"])
+    st["fit"]["params"]["Rx.R"] = {"initial": 50, "min": 10, "max": 1e4}
+    r = run_study("rcx", st, tmp_path, "ref", 600)
+    assert r["ok"], r.get("why")
+    f = r["fit"]
+    assert f["params"]["R.R"]["value"] == pytest.approx(1000, rel=1e-6) and f["params"]["R.R"]["constrained"]
+    assert not f["params"]["Rx.R"]["constrained"] and f["not_constrained"] == ["Rx.R"] and not f["identifiable"]
+    assert any("Rx.R not constrained" in w for w in r["warnings"])
