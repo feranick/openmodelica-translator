@@ -1,7 +1,6 @@
 """refnl.py — the reference's integrator for nonlinear systems (AC machines): differential-algebraic equations
     B z' + A z + G F(t) + g(z) = 0          (B constant and possibly singular; g: the nonlinear terms)
 written as M z' = f(t, z) with M = B, f = -(A z + G F(t) + g(z)).
-Version: 2026.10.21.23
 
 consistent(...)  initial values: Gauss-Newton (minimum norm) on the residual, the derivatives of the algebraic rows
                  and the given initial values, unknowns z0 and z0' (only z0 is used afterwards).
@@ -135,7 +134,6 @@ def radau(sysm, t0, t1, z0, rtol=1e-9, atol=None, index2=None, h0=None, max_step
     h = min(h, span)
     t = t0
     steps = []
-    I3 = np.eye(3)
     J = sysm.jac(t, z)
     fresh_jac = True
     lu = None

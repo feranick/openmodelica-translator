@@ -1,5 +1,4 @@
 """api.py — what the CLI and the MCP server call. JSON in, JSON out.
-Version: 2026.11.19.10
 
     tool_status()                  versions; omc, MSL, the C compiler, the build cache; the executor and its caps
     study_format()                 the study format, with status
@@ -30,7 +29,6 @@ from __future__ import annotations
 import atexit
 import base64
 import json
-import multiprocessing as mp
 import os
 import shutil
 import time
@@ -41,6 +39,7 @@ from . import __version__
 from .format import study_format as _format
 from .format import validate as _validate
 from .format import validate_study
+from .io_util import read_json, write_json
 
 
 def out_root() -> Path:
@@ -190,6 +189,7 @@ def _request_dir(prefix: str) -> Path:
 
 
 from llmt_runtime.requests import REQUEST_NAME  # noqa: E402,F401 (run_<id>: the router names requests)
+_REEXPORTS = (REQUEST_NAME,)
 
 
 def start(studies: dict, solver: str | None = None, prefix: str = "run", inline: bool = False,
@@ -202,7 +202,7 @@ def start(studies: dict, solver: str | None = None, prefix: str = "run", inline:
     else:
         folder = _request_dir(prefix)
     s = _solver(solver)
-    (folder / "studies.json").write_text(json.dumps(studies, indent=1))
+    write_json(folder / "studies.json", studies, indent=1, atomic=False)
     invalid, jobs = {}, []
     for n, st in studies.items():
         v = validate_study(st)
@@ -229,9 +229,9 @@ def start(studies: dict, solver: str | None = None, prefix: str = "run", inline:
             shutil.rmtree(folder, ignore_errors=True)
             raise
     # with the versions it is submitted with ("translator", llmt-runtime's "runtime"): status says what it ran with
-    (folder / "request.json").write_text(json.dumps(R.request_meta(
+    write_json(folder / "request.json", R.request_meta(
         RT, names=[j["name"] for j in jobs], invalid=invalid, solver=s, started=time.time(),
-        executor=X.kind(), pid=os.getpid(), studies={j["name"]: j["study"] for j in jobs}), default=float))
+        executor=X.kind(), pid=os.getpid(), studies={j["name"]: j["study"] for j in jobs}), default=float, atomic=False)
     for j, q in zip(jobs, queued):
         if q:
             X.submit(folder, j["name"], j["study"], s)
@@ -251,10 +251,7 @@ def _progress(d: Path, timeout: float) -> dict:
     t0 = min((p.stat().st_mtime for p in d.iterdir()), default=time.time())
     el = max(time.time() - t0, 0.0)
     if (d / "fit_progress.json").exists():
-        try:
-            fp = json.loads((d / "fit_progress.json").read_text())
-        except (OSError, ValueError):
-            fp = {}
+        fp = read_json(d / "fit_progress.json", default={})
         if (d / "final").exists():
             stage = "fit: the final run at the best values (with every check)"
         else:
@@ -265,7 +262,7 @@ def _progress(d: Path, timeout: float) -> dict:
                 "elapsed_min": round(el / 60, 2), "eta_min_max": round(max(timeout - el, 0) / 60, 1),
                 "note": "a fit stops at run.timeout_s (extend adds time) with its best point so far"}
     if (d / "sweep.json").exists():
-        n = json.loads((d / "sweep.json").read_text())["points"]
+        n = read_json(d / "sweep.json")["points"]
         done = sum(1 for p in (d / "points").glob("p*/p*.json")) if (d / "points").exists() else 0
         per = el / done if done else None
         return {"state": "running", "stage": f"sweep: {done} of {n} points done", "points_done": done, "points": n,
@@ -294,7 +291,7 @@ def job_progress(folder: Path, study: dict) -> dict:
 
 def _collect(folder: Path) -> dict:
     from . import executor as X
-    meta = json.loads((folder / "request.json").read_text())
+    meta = read_json(folder / "request.json")
     handles = _POOL.jobs.get(str(folder), {})
     slurm = X.slurm_states(folder, meta["names"], meta.get("studies", {}))
     out, pending, progress, job_ids = dict(meta.get("invalid", {})), [], {}, {}
@@ -303,7 +300,7 @@ def _collect(folder: Path) -> dict:
         h = handles.get(name)
         if f.is_file() and (h is None or h.ready()):
             try:
-                out[name] = json.loads(f.read_text())
+                out[name] = read_json(f)
                 out[name].pop("trace", None)
                 continue
             except json.JSONDecodeError:
@@ -361,7 +358,7 @@ def _collect(folder: Path) -> dict:
             res["next"] = (f"call study_status(request='{folder}') to collect the rest. Polling costs tokens: if eta_min_max "
                            f"is more than about 5 min, tell the user when to come back and stop polling")
     else:
-        (folder / "results.json").write_text(json.dumps(res, indent=1, default=str))
+        write_json(folder / "results.json", res, indent=1, default=str, atomic=False)
     return res
 
 
@@ -453,10 +450,7 @@ def jobs_row(folder: Path, name: str, rec: dict, meta: dict) -> dict:
     state, stage, job_id and the progress keys while it is queued or running."""
     if "ok" in rec:
         jf = Path(folder) / name / "job.json"
-        try:
-            jid = json.loads(jf.read_text()).get("job_id") if jf.is_file() else None
-        except (OSError, json.JSONDecodeError):
-            jid = None
+        jid = read_json(jf, default={}).get("job_id") if jf.is_file() else None
         return {"state": rec["state"], "ok": rec["ok"], "reliable": rec.get("reliable"), "job_id": jid}
     return {k: rec[k] for k in _PROGRESS_KEYS if rec.get(k) is not None}
 
@@ -494,9 +488,8 @@ def extend(request: str, hours: float, names: list[str] | None = None) -> dict:
     deadline (SLURM may refuse a user's raise: then an admin has to). llmt-runtime's extend_request."""
     from .runtime import RT
     folder = Path(request).expanduser()
-    try:
-        meta = json.loads((folder / "request.json").read_text())
-    except (OSError, json.JSONDecodeError):
+    meta = read_json(folder / "request.json", default=None)
+    if meta is None:
         return {"error": f"no request {folder}"}
     out = RT.jobs.extend_request(folder, meta, meta.get("studies") or {}, hours, names)
     for rec in out.get("studies", {}).values():
@@ -514,7 +507,7 @@ def cancel(request: str, names: list[str] | None = None, at: str | None = None) 
     folder = Path(request).expanduser()
     if not (folder / "request.json").is_file():
         return {"error": f"no request {folder}"}
-    meta = json.loads((folder / "request.json").read_text())
+    meta = read_json(folder / "request.json")
     c = RT.jobs.cancel_request(folder, meta, names, at=at)
     if "want" not in c:                      # unknown names
         return c
@@ -565,7 +558,7 @@ def render_images(study_folder: str, images=True) -> dict:
     res_f = d / f"{d.name}.json"
     if not res_f.is_file():
         return {"error": f"no finished study in {d} (a study's folder: <request>/<name>)"}
-    res = json.loads(res_f.read_text())
+    res = read_json(res_f)
     errs = spec_errors(images, list(res.get("outputs") or {}))
     if errs:
         return {"error": "invalid images", "errors": errs}
@@ -598,8 +591,8 @@ def bench(names=None, solver: str | None = None, wait_s: float | None = None) ->
             skipped[n] = "needs OpenModelica (not covered by the reference yet)"
     t0 = time.time()
     folder = start(studies, solver, prefix="bench", inline=wait_s is None)
-    (folder / "bench_request.json").write_text(json.dumps({"names": list(studies), "skipped": skipped,
-                                                           "checks": checks, "translator": __version__}, default=float))
+    write_json(folder / "bench_request.json", {"names": list(studies), "skipped": skipped,
+                                               "checks": checks, "translator": __version__}, default=float, atomic=False)
     # starting 37 studies counts against the wait (2026-10-31: the first call after the OpenModelica 1.27.2 update
     # ran past the router's limit)
     return bench_status(str(folder), 0 if wait_s is None else max(0.0, wait_s - (time.time() - t0)))
@@ -610,7 +603,7 @@ def bench_status(bench_folder: str, wait_s: float = 0) -> dict:
     folder = Path(bench_folder).expanduser()
     if not (folder / "bench_request.json").is_file():
         return {"error": f"no benchmark request {folder}"}
-    meta = json.loads((folder / "bench_request.json").read_text())
+    meta = read_json(folder / "bench_request.json")
     st = status(str(folder), wait_s)
     res = {n: B.evaluate(n, r, checks=meta["checks"][n]) for n, r in st["studies"].items() if n in meta["checks"]}
     for n, r in st["studies"].items():
@@ -626,5 +619,5 @@ def bench_status(bench_folder: str, wait_s: float = 0) -> dict:
         out["progress"] = st.get("progress")
         out["next"] = f"call bench_status(bench='{folder}') in a little while"
     else:
-        (folder / "bench.json").write_text(json.dumps(out, indent=1, default=float))
+        write_json(folder / "bench.json", out, indent=1, default=float, atomic=False)
     return out

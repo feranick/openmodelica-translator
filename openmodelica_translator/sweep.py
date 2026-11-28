@@ -1,5 +1,4 @@
 """sweep.py — one study, many value sets: one build, one run per point, a table.
-Version: 2026.11.19.24
 
 run_sweep(name, study, folder, solver, timeout, cancel, run_point) -> the study's result with
     sweep: {points, ok_points, reliable_points, params, columns, table: [{point, params, values, ok, reliable,
@@ -21,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .format import sweep_points
+from .io_util import write_json
 from .post import get_path
 
 
@@ -109,7 +109,7 @@ def run_sweep(name, study, folder: Path, solver, timeout, cancel, run_point) -> 
     pts = sweep_points(sw)
     folder = Path(folder)
     (folder / "points").mkdir(parents=True, exist_ok=True)
-    (folder / "sweep.json").write_text(json.dumps({"points": len(pts), "params": list(sw["params"])}))
+    write_json(folder / "sweep.json", {"points": len(pts), "params": list(sw["params"])}, atomic=False)
     t0 = time.perf_counter()
     results: dict[int, dict] = {}
 

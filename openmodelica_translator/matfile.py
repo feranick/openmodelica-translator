@@ -1,5 +1,4 @@
 """matfile.py — OpenModelica's MAT v4 result files: read (and write, for tests).
-Version: 2026.10.21.2
 
 Layout (OpenModelica UsersGuide, "The MATv4 Result File Format"; measured on mochi with 1.27.1): matrices
 Aclass (row 4 'binTrans': every matrix stored transposed), name, description, dataInfo (per variable: matrix

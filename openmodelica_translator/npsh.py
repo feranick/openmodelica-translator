@@ -1,5 +1,4 @@
 """npsh.py — net positive suction head of Modelica.Fluid pumps (V5 FL16).
-Version: 2026.11.20.2
 
 MSL's pumps carry one single-phase medium and its PumpMonitoringNPSH needs a two-phase one, so OpenModelica does not
 say when a pump would cavitate. omct reads every liquid pump's inlet state (MSL's pump.monitoring.state_in: p and T

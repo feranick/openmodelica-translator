@@ -1,5 +1,4 @@
 """linear.py — OpenModelica's linearized_model.mo, and what follows from A, B, C, D.
-Version: 2026.10.21.4
 
 read(path) -> {states, inputs, outputs, x0, u0, A, B, C, D} (names without the x_ / u_ / y_ prefixes; our
 top-level names omct_u_<name> / omct_y_<name> become <name>). Format measured on mochi (1.27.1): Modelica

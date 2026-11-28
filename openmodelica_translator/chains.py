@@ -1,5 +1,4 @@
 """chains.py — values from the other translators' results, as study values with their provenance.
-Version: 2026.11.19.14
 
 The tools pass specs, never paths (servers may run on different machines): a value from another translator is
 written into a study as {"value", "unit", "from", "what"} (units.to_si converts it and the result's `inputs`
@@ -274,7 +273,7 @@ def cfdt_resistance(spec, where: str) -> dict:
         s = np.array([max(float(np.max(np.abs(A[:, j]))), 1e-300) for j in range(2)])
         x, _ = nnls(A / s, dp)
         a, b = float(x[0] / s[0]), float(x[1] / s[1])
-    if not a > 0:
+    if not a > 0 or (len(rows) > 1 and a * float(np.max(V * np.abs(V))) <= 1e-12 * max(float(np.max(np.abs(dp))), 1e-300)):
         raise ChainError(f"{where}: the pressure drops are linear in the flow (a = 0): fl_resistance needs a > 0; "
                          f"use fl_valve_linear (m_flow_nominal / dp_nominal) for a linear law")
     fit = a * V * np.abs(V) + b * V

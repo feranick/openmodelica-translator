@@ -1,5 +1,4 @@
 """omc.py — the only module that runs omc: finding it, its version and MSL, and the build cache.
-Version: 2026.10.26.1
 
 find_omc()          {exe, version} or {error}            (OMCT_OMC, else omc on PATH)
 msl_status()        {version, path} or {error}           (loadModel(Modelica, {"4.0.0"}, requireExactVersion=true))
@@ -29,6 +28,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from . import modelica as M
+from .io_util import read_json, write_json
 from .proc import run as run_proc
 
 EXE = M.MODEL
@@ -231,13 +231,13 @@ def build(tr, *, timeout: float = 600, cancel: Path | None = None, procs: int | 
     final = root / key
     t0 = time.perf_counter()
     if (final / "meta.json").is_file() and (final / EXE).is_file():
-        meta = json.loads((final / "meta.json").read_text())
+        meta = read_json(final / "meta.json")
         return {**meta, "ok": True, "dir": str(final), "cache_hit": True, "seconds": round(time.perf_counter() - t0, 3),
                 "errors": [], "warnings": meta.get("warnings", [])}
     with open(root / f"{key}.lock", "w") as lk:
         fcntl.flock(lk, fcntl.LOCK_EX)
         if (final / "meta.json").is_file() and (final / EXE).is_file():       # built while we waited
-            meta = json.loads((final / "meta.json").read_text())
+            meta = read_json(final / "meta.json")
             return {**meta, "ok": True, "dir": str(final), "cache_hit": True, "waited_s": round(time.perf_counter() - t0, 3),
                     "seconds": round(time.perf_counter() - t0, 3), "errors": [], "warnings": meta.get("warnings", [])}
         tmp = root / f".{key}.{os.getpid()}.tmp"
@@ -284,7 +284,7 @@ def build(tr, *, timeout: float = 600, cancel: Path | None = None, procs: int | 
         meta["compiled_values"] = {} if getattr(tr, "escape", False) else dict(getattr(tr, "overrides", {}) or {})
         meta["variant"] = variant or {}
         res["compiled_values"] = meta["compiled_values"]
-        (tmp / "meta.json").write_text(json.dumps(meta, indent=1))
+        write_json(tmp / "meta.json", meta, indent=1, atomic=False)
         os.replace(tmp, final) if not final.exists() else shutil.rmtree(tmp, ignore_errors=True)
         res.update({"dir": str(final), "cache_hit": False})
         return res

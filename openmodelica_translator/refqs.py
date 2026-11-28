@@ -1,6 +1,5 @@
 """refqs.py — the reference's quasi-static (phasor) parts (V3.4): Electrical.QuasiStatic sources, star, ground,
 sensors, the QS terminal box and drives' blocks, and the Magnetic.QuasiStatic.FundamentalWave machines.
-Version: 2026.10.21.25
 
 Every complex quantity is a pair of real variables (name#re, name#im); a QS node's potential n<id>#re/#im, a port's
 current <elem>.<port>#flow#re/#im (into the element). Phasors are RMS and refer to the circuit's reference angle
@@ -431,7 +430,7 @@ def _stamp_machine(c):
     if rot_loss is not None:
         c.func("powerBalance.lossPowerRotorWinding", rot_loss, rot_cols)
     allc = [w] + icols + list(Ep) + tcols + rot_cols
-    nI, nE, nT = len(icols), 2, len(tcols)
+    nI, nT = len(icols), len(tcols)
 
     def total(*v):
         w_ = v[0]

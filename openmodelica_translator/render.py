@@ -1,5 +1,4 @@
 """render.py — pictures of a finished study as PNG (matplotlib, Agg): time plots and Bode plots.
-Version: 2026.11.19.8
 
 save_state(folder, t, values, units)   series.npz: the full output series, for pictures made later
 default_images(res)                    'outputs' (one panel per unit) for a run, 'bode' for a linearisation

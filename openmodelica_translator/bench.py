@@ -1,5 +1,4 @@
 """bench.py — benchmark studies with closed-form answers: is the toolchain right?
-Version: 2026.11.19.28
 
 Each case is a study plus checks [(result path, expected, tolerance, why)]; tolerances are relative unless
 written {"abs": x}. Chains (chain_feat_modal, chain_b3dt_mass, chain_b3dt_inertia) run the other translator first and only when named; they are skipped
@@ -9,7 +8,6 @@ back, energy, reference) and every check holds. The expected values are computed
 from __future__ import annotations
 
 import math
-import os
 
 import numpy as np
 

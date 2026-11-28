@@ -1,5 +1,4 @@
 """format.py — the study format (study_format) and the static checks (validate, validate_study).
-Version: 2026.11.22.1
 
 validate_study(study) -> {ok, errors, warnings}: nothing runs (no omc). It resolves the network (network.build),
 checks outputs, analysis, derived quantities, sweep, expect, run (against the OMCT_MAX_* caps) and images, then
@@ -8,11 +7,12 @@ fix. Every error says the fix.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 
 from . import catalog as C
+from .io_util import is_num as _num
+from .io_util import read_json
 from .network import NAME, build
 from .units import UnitError, to_si
 
@@ -356,8 +356,6 @@ def run_errors(st: dict) -> list[str]:
 
 
 # ------------------------------------------------------------------------------------------- validation
-def _num(v):
-    return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
 def _analysis_errors(an, errs, warns):
@@ -733,7 +731,7 @@ def _escape_value_errors(st, errs) -> None:
     try:
         from .omc import cache_root, structure_key
         meta = cache_root() / structure_key(escape_translation(st)) / "meta.json"
-        ch = json.loads(meta.read_text()).get("changeable", {}) if meta.is_file() else {}
+        ch = read_json(meta, default={}).get("changeable", {}) if meta.is_file() else {}
     except Exception:  # noqa: BLE001 - no omc here, no cache: the run checks it after the build
         ch = {}
     for p in dict.fromkeys(paths):

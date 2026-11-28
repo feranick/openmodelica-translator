@@ -1,5 +1,4 @@
 """energy.py — the energy balance of a run, from the elements' values and the recorded series.
-Version: 2026.10.21.25
 
     work in (boundaries) = change of stored energy + dissipated energy
 

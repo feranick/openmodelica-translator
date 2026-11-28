@@ -1,5 +1,4 @@
 """cli.py — the command line. Every command prints JSON; '-' reads the studies from stdin.
-Version: 2026.10.21.7
 
     omct status [REQUEST]                    versions, omc, MSL, cache, executor (JSON: llm-translators parses
                                              it); with a request folder: its studies, finished and pending

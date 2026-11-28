@@ -1,6 +1,5 @@
 """mcp_server.py — MCP server: lets LLM-based tools simulate systems (circuits, drives, heat paths, controllers)
 with OpenModelica and the Modelica Standard Library.
-Version: 2026.11.19.14
 
 Tools (all JSON):
   study_format      the study format: component kinds, ports, parameters, analyses, conventions. Read it first.
@@ -38,6 +37,8 @@ import argparse
 
 from llmt_runtime.server import STALE_MARK, Server  # noqa: F401 (STALE_MARK: omct's name, tests use it)
 from llmt_runtime.server import stale_reason  # noqa: F401 (omct's name: (why, shared) for a package folder)
+
+_REEXPORTS = (STALE_MARK, stale_reason)
 
 from . import api
 from .runtime import RT

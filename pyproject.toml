@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "openmodelica-translator"
-version = "2026.11.22.1"
+dynamic = ["version"]      # from openmodelica_translator/__init__.py: the one place it is set
 description = "System-dynamics studies (MSL 4.0.0 components) -> OpenModelica models and checked results; CLI, API and MCP server"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -24,3 +24,6 @@ omct-mcp = "openmodelica_translator.mcp_server:main"
 
 [tool.setuptools]
 packages = ["openmodelica_translator"]
+
+[tool.setuptools.dynamic]
+version = { attr = "openmodelica_translator.__version__" }

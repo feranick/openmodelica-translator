@@ -1,5 +1,4 @@
 """post.py — results from the simulated series: outputs, derived quantities, steady states, comparisons, expect.
-Version: 2026.11.19.10
 
 outputs(t, values, units)      {name: {unit, finite, initial, final, min, max, t_min, t_max, series: {t, y}}}
                                (series: <= 400 points, 6 significant digits, for plotting)

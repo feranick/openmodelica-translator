@@ -1,5 +1,4 @@
 """proc.py — run a backend program in its own process group, with a time limit and a cancel flag.
-Version: 2026.11.19.5
 
 run(cmd, cwd, timeout, log, cancel, env) -> {exit, seconds, timed_out, cancelled}. The whole group is killed on
 timeout or cancel (omc starts make and the C compiler; nothing is left behind). The cancel flag is a file: any

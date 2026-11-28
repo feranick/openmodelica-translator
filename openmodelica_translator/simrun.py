@@ -1,5 +1,4 @@
 """simrun.py — run a compiled model from the cache, read its log, check the overrides.
-Version: 2026.11.19.10
 
 simulate(build_dir, run_dir, overrides, ...) -> {ok, exit, seconds, log, stats, result, linear, errors, warnings}
   - writes params.txt (every value, modelica.override_file) and runs

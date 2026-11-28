@@ -1,5 +1,4 @@
 """executor.py — where studies run: the local worker pool, or one SLURM job per study (kind: threads).
-Version: 2026.11.19.11
 
 From 2026.11.09.2 the SLURM layer is llmt-runtime's (llmt_runtime.slurm and llmt_runtime.jobs, configured by
 runtime.RT): the settings, the machine (the cluster's nodes from `scontrol -o show node`, this node, pinning with
@@ -70,7 +69,10 @@ from llmt_runtime import jobs as J
 from llmt_runtime import slurm as S
 
 from .format import caps, run_errors  # noqa: F401  (run_errors: validation, re-exported)
+from .io_util import read_json
 from .runtime import RT
+
+_REEXPORTS = (run_errors,)
 
 CLI = "omct"
 PKG_ROOT = str(Path(__file__).resolve().parents[1])
@@ -522,7 +524,7 @@ def run_study_job(request: str, name: str) -> int:
     from .runner import run_study
 
     req = Path(request).expanduser().resolve()
-    meta = json.loads((req / "request.json").read_text())
+    meta = read_json(req / "request.json")
     study = json.loads(json.dumps(meta["studies"][name]))
     n = os.environ.get("SLURM_CPUS_PER_TASK")
     cpus = int(n) if n and n.isdigit() else procs_of(study)
@@ -670,10 +672,7 @@ def cancel_slurm(request: Path, names: list[str]) -> list[str]:
 
 
 def _runs(cache_dir: Path) -> dict:
-    try:
-        return json.loads((Path(cache_dir) / "runs.json").read_text())
-    except (OSError, json.JSONDecodeError):
-        return {}
+    return read_json(Path(cache_dir) / "runs.json", default={})
 
 
 def record_run(cache_dir: Path, seconds: float, intervals: int) -> None:

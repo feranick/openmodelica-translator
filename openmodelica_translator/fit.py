@@ -1,5 +1,4 @@
 """fit.py — parameter estimation (V4): adjust a study's run-time values to measured data.
-Version: 2026.11.22.1
 
 A study's `fit` key (study_format): params {path: {initial, min, max, scale}}, data {output: {t, y, sigma, unit,
 t_unit, weight} | {csv, t, y, ...}}, steady [{set, values, sigma}], starts, max_evaluations. The model is evaluated
@@ -26,15 +25,16 @@ plot(folder, res): images fit_<output>.png, fit_steady.png.
 """
 from __future__ import annotations
 
-import copy
 import csv
-import json
 import math
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+
+from .io_util import finite_float as _num
+from .io_util import write_json
 
 KEYS = {"params", "data", "steady", "starts", "max_evaluations"}
 PARAM_KEYS = {"initial", "min", "max", "scale"}
@@ -664,10 +664,6 @@ def _exp(v: float) -> float:
         return math.inf
 
 
-def _num(v):
-    """A float for the result, None when it is not finite (JSON has no inf)."""
-    v = float(v)
-    return v if math.isfinite(v) else None
 
 
 class Stop(BaseException):
@@ -753,10 +749,11 @@ def optimize(params, series, steady, evaluate, starts: int, max_evaluations: int
     def report():
         if progress is not None:
             try:
-                Path(progress).write_text(json.dumps(
-                    {k: state[k] for k in ("evaluations", "failed", "best_cost", "start")} |
-                    {"starts": starts, "max_evaluations": max_evaluations, "time": time.time(),
-                     "left_s": None if budget is None else round(budget.left(), 1)}))
+                write_json(progress,
+                           {k: state[k] for k in ("evaluations", "failed", "best_cost", "start")} |
+                           {"starts": starts, "max_evaluations": max_evaluations, "time": time.time(),
+                            "left_s": None if budget is None else round(budget.left(), 1)},
+                           atomic=False)
             except OSError:
                 pass
 
@@ -856,7 +853,6 @@ def quality(series, steady, model) -> dict:
 # ---- the study -----------------------------------------------------------------------------------------------------
 def run_fit(name, study, folder: Path, solver: str, timeout: float, cancel: Path, run_study) -> dict:
     """The fit, then one full, checked run at the best values (its result is this study's, with `fit` added)."""
-    from .runner import _times
     t_start = time.time()
     tr_units = _units(study)
     params, series, steady = load(study, tr_units)

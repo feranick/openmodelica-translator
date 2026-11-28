@@ -1,5 +1,4 @@
 """units.py — values given with units -> SI, recorded.
-Version: 2026.10.21.19
 
 A signal block's values (unit "*") take any unit and become SI ("2000 rpm" -> 209.4 rad/s).
 A study value is a number (SI), a string "<number> <unit>" ("10 mH", "80 degC", "3000 rpm", "50 %"), or an

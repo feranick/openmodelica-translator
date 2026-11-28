@@ -1,5 +1,4 @@
 """workers.py — omct's worker processes end with the process that started them (from llmt-runtime).
-Version: 2026.11.09.1
 
     watch_parent(ppid)     initializer of every worker pool (the server's study pool, a sweep's process pool): a
                            daemon thread ends the worker when its parent (or the server ppid) is gone; SIGTERM
@@ -17,6 +16,8 @@ from __future__ import annotations
 
 from llmt_runtime import workers as _W
 from llmt_runtime.workers import end_children, on_orphan, track, untrack  # noqa: F401 (omct's names)
+
+__all__ = ["PARENT_POLL_S", "end_children", "on_orphan", "track", "untrack", "watch_parent"]
 
 PARENT_POLL_S = _W.PARENT_POLL_S
 _CHILDREN = _W._CHILDREN
