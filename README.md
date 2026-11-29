@@ -192,17 +192,17 @@ Listed in `planning.md` (A1–A19), each with the probe that checks it (`tools/m
 
 | Module | Role |
 |---|---|
-| `catalog.py` | the curated MSL 4.0.0 kinds: classes, ports, parameters (SI), variables, initial values; checked against the MSL sources by `tools/check_catalog_msl.py` |
+| `catalog.py`, `catalog_fluid.py` | the curated MSL 4.0.0 kinds (including Modelica.Fluid media, modifiers, and `fl_*` registrations): classes, ports, parameters (SI), variables, initial values; checked against the MSL sources by `tools/check_catalog_msl.py` |
 | `units.py` | values with units to SI, recorded |
 | `network.py` | a study resolved: values, composites expanded into elements, conditional ports and port groups, ports to nodes, signal nets, ground/reference/pressure-reference and medium checks |
 | `format.py` | `study_format()`, `validate()` |
 | `modelica.py` | the model text (stable, sorted), its structure (values as placeholders: the build cache key), the override file, the omc script |
-| `ref.py`, `ref_signals.py`, `ref_stamp.py`, `refqs.py`, `refnl.py`, `fluidref.py`, `fluidref_media.py` | the reference implementation (linear networks, coolant hydraulics, one-way heating, piecewise-linear modes and events; nonlinear terms of machines and loads; quasi-static circuits and machines as (re, im) pairs) and the choice of fixed initial values; the Radau IIA DAE integrator |
+| `ref.py`, `ref_signals.py`, `ref_stamp.py`, `ref_machines.py`, `ref_coolant.py`, `refqs.py`, `refnl.py`, `fluidref.py`, `fluidref_media.py` | the reference implementation (linear networks, coolant hydraulics, one-way heating, piecewise-linear modes and events; nonlinear terms of machines and loads; quasi-static circuits and machines as (re, im) pairs) and the choice of fixed initial values; the Radau IIA DAE integrator |
 | `omc.py` | the only module running omc: version, MSL, the build script and its printed values, errors mapped to declarations, the build cache (flock, atomic rename, pruned to 6 files) |
 | `simrun.py` | runs a cached model: override file, flags, process group, timeout and cancel flag, `OMP_NUM_THREADS=1`; reads the log (refused overrides, assertions, chattering, statistics) and reads values back |
 | `matfile.py`, `linear.py` | the MAT v4 result file; `linearized_model.mo` → A, B, C, D, modes, DC gain, Bode |
-| `post.py`, `energy.py`, `bench.py` | outputs, derived quantities (step, crossing, window, steady), comparisons, expect; the energy balance; the benchmarks |
-| `runner.py`, `checks.py`, `api.py`, `proc.py`, `io_util.py` | one study end to end with every check; the API (pool, request folders, status from files, cancel, jobs, benchmarks); process groups |
+| `post.py`, `energy.py`, `bench.py`, `bench_fluid.py` | outputs, derived quantities (step, crossing, window, steady), comparisons, expect; the energy balance; the benchmarks |
+| `runner.py`, `checks.py`, `fit.py`, `fit_spec.py`, `api.py`, `proc.py`, `io_util.py` | one study end to end with every check; parameter estimation; the API (pool, request folders, status from files, cancel, jobs, benchmarks); process groups |
 | `render.py`, `mcp_server.py`, `sweep.py` | time and Bode plots; the MCP server; sweeps |
 | `chains.py` | values from fea-translator and build123d-translator results (masses, moments of inertia about an axis), with provenance |
 | `executor.py`, `runtime.py` | the local pool or one SLURM job per study: omct's sizing and estimates, run-study, and thin wrappers over llmt-runtime's SLURM layer (job.sh/job.json, states, jobs, cancel); `runtime.py` configures llmt-runtime for omct (`RT`, its hooks) |
@@ -244,11 +244,10 @@ Pictures: `"images": true` in a study writes `images/outputs.png` (one panel per
 
 ## Files
 
-`examples/studies.json` (the typical requests: DC motor with PI speed control, heated aluminium block, RLC filter Bode and square wave, two-mass drive, PI gain sweep, a chained bracket, and a DC machine cooled by a water loop: `motor_cooling`), `tests/`, `tools/m0_probe.sh` and `tools/v2_probe.sh` (OpenModelic
+`examples/studies.json` (the typical requests: DC motor with PI speed control, heated aluminium block, RLC filter Bode and square wave, two-mass drive, PI gain sweep, a chained bracket, and a DC machine cooled by a water loop: `motor_cooling`), `tests/`, `tools/m0_probe.sh` and `tools/v2_probe.sh` (OpenModelica probes).
+
 ## Versions
 
 See [CHANGELOG.md](CHANGELOG.md) for the full release history. The package version is defined once in `openmodelica_translator/__init__.py` (`pyproject.toml` reads it dynamically).
 
-Author: 6.10.20.1 | M0: research and plan (`planning.md`, `tools/m0_probe.sh`) |
-
-Author: Nicola Ferralis <feranick@hotmail.com>. 
+Author: Nicola Ferralis <feranick@hotmail.com>.

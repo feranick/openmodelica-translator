@@ -297,3 +297,28 @@ def _null_right(H, n, tol=1e-9):
     return V, rank
 
 
+# ------------------------------------------------------------------------------------------- shared stamper helpers
+def _heat_out(c, terms, port="heatPort"):
+    """flow(heatPort) = -loss: the loss leaves as heat into the thermal network (a Cascade source)."""
+    f = Cascade([(-cf, f1, f2) for cf, f1, f2 in terms], f"{c.e}.{port}")
+    c.s.cascades.append(f)
+    c.eq({c.flow(port): 1}, None, [(-1.0, f)])
+
+
+def _init(c, name, functional):
+    spec = c.k["inits"][name]
+    value, given = c.d["inits"][name]
+    c.init(name, functional, value, spec["priority"], given)
+
+
+def _constant_driver(c, port):
+    """The value of a constant block driving this signal input, or None."""
+    net = c.net
+    target = net.signal_of[f"{c.e}.{port}"]
+    for e, d in net.elems.items():
+        if d["kind"] == "constant" and net.signal_of.get(f"{e}.y") == target:
+            return d["params"]["k"]
+    return None
+
+
+
