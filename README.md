@@ -194,10 +194,10 @@ Listed in `planning.md` (A1–A19), each with the probe that checks it (`tools/m
 |---|---|
 | `catalog.py`, `catalog_fluid.py` | the curated MSL 4.0.0 kinds (including Modelica.Fluid media, modifiers, and `fl_*` registrations): classes, ports, parameters (SI), variables, initial values; checked against the MSL sources by `tools/check_catalog_msl.py` |
 | `units.py` | values with units to SI, recorded |
-| `network.py` | a study resolved: values, composites expanded into elements, conditional ports and port groups, ports to nodes, signal nets, ground/reference/pressure-reference and medium checks |
+| `network.py`, `network_fluid.py` | a study resolved: values, composites expanded into elements, conditional ports and port groups, ports to nodes, signal nets, ground/reference/pressure-reference, medium checks, and Modelica.Fluid circuit/loop resolution |
 | `format.py` | `study_format()`, `validate()` |
 | `modelica.py` | the model text (stable, sorted), its structure (values as placeholders: the build cache key), the override file, the omc script |
-| `ref.py`, `ref_signals.py`, `ref_stamp.py`, `ref_machines.py`, `ref_coolant.py`, `refqs.py`, `refnl.py`, `fluidref.py`, `fluidref_media.py` | the reference implementation (linear networks, coolant hydraulics, one-way heating, piecewise-linear modes and events; nonlinear terms of machines and loads; quasi-static circuits and machines as (re, im) pairs) and the choice of fixed initial values; the Radau IIA DAE integrator |
+| `ref.py`, `ref_signals.py`, `ref_stamp.py`, `ref_machines.py`, `ref_coolant.py`, `ref_nonlinear.py`, `refqs.py`, `refnl.py`, `fluidref.py`, `fluidref_media.py`, `fluidref_thermal.py` | the reference implementation (linear networks, coolant hydraulics, one-way heating, piecewise-linear modes and events; nonlinear terms of machines and loads; quasi-static circuits and machines as (re, im) pairs) and the choice of fixed initial values; the Radau IIA DAE integrator |
 | `omc.py` | the only module running omc: version, MSL, the build script and its printed values, errors mapped to declarations, the build cache (flock, atomic rename, pruned to 6 files) |
 | `simrun.py` | runs a cached model: override file, flags, process group, timeout and cancel flag, `OMP_NUM_THREADS=1`; reads the log (refused overrides, assertions, chattering, statistics) and reads values back |
 | `matfile.py`, `linear.py` | the MAT v4 result file; `linearized_model.mo` → A, B, C, D, modes, DC gain, Bode |
