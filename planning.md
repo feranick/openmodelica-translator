@@ -283,6 +283,8 @@ Read from `github.com/OpenModelica/OpenModelica` tag `v1.27.1` and `github.com/m
 
 ## Assumptions about OpenModelica (each with the probe that catches it)
 
+**OpenModelica 1.28.0~dev.beta.1 (2026-12-05, Nicola, carbonio):** OpenModelica's apt `resolute/stable` now serves `1.28.0~dev.beta.1-1-g7f5f8c9-1` (omc, omlibrary, ... ; 1.27.2 is no longer a candidate there), installed Dec 4. Its `omc --version` prints only `v1.28.0-dev.beta.1.1+g7f5f8c9.cmake` (1.27: `OpenModelica 1.27.2`), which find_omc refused (`unexpected output`), so every machine reported omc and MSL 4.0.0 missing; fixed in 2026.12.05.1 (`omc.version_of`). Open: A1-A23 and the 75+ benchmarks are unverified on 1.28 (a development beta): run them on carbonio before trusting it; MSL 4.0.0 must still load with requireExactVersion.
+
 `tools/m0_probe.sh` answered them on mochi on 2026-10-21 (`tools/m0_report_mochi.txt`) with OpenModelica 1.27.1; the 37 benchmarks and A22 recheck them on 1.27.2. Status: S = read in the source, M = measured on the machines, ? = unverified.
 
 | # | Assumption | Status | Caught by |

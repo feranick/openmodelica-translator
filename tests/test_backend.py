@@ -475,3 +475,22 @@ def test_constant_up_to_rounding_is_judged_on_its_size():
     y[3] += 1e-15                                       # rounding: range 1e-15 of a 4.78 output
     assert allowed(y, 1e-4, 1e-6) == 1e-4               # was 10 tol mag / range = 4.8e7
     assert compare(y * (1 + 1e-6), y) == pytest.approx(1e-6, rel=1e-3)
+
+
+@pytest.mark.parametrize("line, version", [
+    ("OpenModelica 1.27.2", "1.27.2"),
+    ("OpenModelica v1.27.1~fake", "1.27.1~fake"),
+    ("v1.28.0-dev.beta.1.1+g7f5f8c9.cmake\n", "1.28.0-dev.beta.1.1+g7f5f8c9.cmake"),     # 1.28 (carbonio, 2026-12-05)
+    ("1.28.0", "1.28.0"),
+    ("omc: command failed", None)])
+def test_omc_version_lines(line, version):
+    assert omc.version_of(line) == version
+
+
+def test_find_omc_with_the_1_28_version_line(fake, monkeypatch):
+    monkeypatch.setenv("OMCT_FAKE_VERSION_LINE", "v1.28.0-dev.beta.1.1+g7f5f8c9.cmake")
+    omc.find_omc.cache_clear()
+    try:
+        assert omc.find_omc()["version"] == "1.28.0-dev.beta.1.1+g7f5f8c9.cmake"
+    finally:
+        omc.find_omc.cache_clear()

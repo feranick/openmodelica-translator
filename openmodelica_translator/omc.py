@@ -65,10 +65,17 @@ def find_omc() -> dict:
         r = subprocess.run([exe, "--version"], capture_output=True, text=True, timeout=60, stdin=subprocess.DEVNULL)
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"error": f"{exe} --version failed: {exc}"}
-    m = re.search(r"OpenModelica\s+v?([0-9][^\s]*)", r.stdout + r.stderr)
-    if not m:
+    v = version_of(r.stdout + r.stderr)
+    if v is None:
         return {"error": f"{exe} --version: unexpected output {r.stdout.strip()[:200]!r}"}
-    return {"exe": exe, "version": m.group(1)}
+    return {"exe": exe, "version": v}
+
+
+def version_of(text: str) -> str | None:
+    """The version in omc --version's output: 'OpenModelica 1.27.2' (1.27 and before), or the bare
+    'v1.28.0-dev.beta.1.1+g7f5f8c9.cmake' (1.28's CMake builds; carbonio, 2026-12-05)."""
+    m = re.search(r"OpenModelica\s+v?([0-9][^\s]*)", text) or re.match(r"\s*v?([0-9]+\.[0-9]+[^\s]*)", text)
+    return m.group(1) if m else None
 
 
 # ---- omc's printed values ----------------------------------------------------------------------------

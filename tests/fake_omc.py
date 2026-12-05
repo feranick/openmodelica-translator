@@ -129,7 +129,7 @@ def sim(args):
 if __name__ == "__main__":
     a = sys.argv[1:]
     if a and a[0] == "--version":
-        print("OpenModelica 1.27.1~fake")
+        print(os.environ.get("OMCT_FAKE_VERSION_LINE", "OpenModelica 1.27.1~fake"))
         sys.exit(0)
     if a and a[0] == "--sim":
         sys.exit(sim(a[1:]))
