@@ -502,3 +502,14 @@ def test_interpret_build_omc_1_28():
     log = (Path(__file__).parent / "fixtures" / "build_omc128.log").read_text()
     r = omc.interpret_build(log, "", {"exit": 0})
     assert r["ok"] and r["check"] == {"equations": 24, "variables": 24, "trivial": 16}
+
+
+def test_warning_level_assertion_with_a_finished_run_is_a_warning():
+    """OpenModelica 1.28 (carbonio, fl_pump_system_curve, 2026-12-05) prints MSL's AssertionLevel.warning pump-curve
+    assertion ('head_nominal must be monotonically decreasing') and finishes: a warning, not a failure. The same text
+    in a run that did not finish stays a failure (run_assert.log)."""
+    r = simrun.parse_log((FIX / "sim_omc128_pump_assert_warning.log").read_text())
+    assert r["finished"] and r["asserts"] == []
+    assert any(w.startswith("assertion (level warning):") and "monotonically decreasing" in w for w in r["warnings"])
+    a = simrun.parse_log((FIX / "run_assert.log").read_text())
+    assert a["asserts"] and not a["finished"]

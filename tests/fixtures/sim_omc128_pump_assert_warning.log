@@ -1,0 +1,34 @@
+LOG_STDOUT        | warning | You are overriding omct_pump_V_curve[1] with a small value or zero.
+|                 | |       | This could lead to numerically dirty solutions or divisions by zero if not tearingStrictness=veryStrict.
+LOG_STDOUT        | warning | You are overriding omct_pump_head_curve[3] with a small value or zero.
+|                 | |       | This could lead to numerically dirty solutions or divisions by zero if not tearingStrictness=veryStrict.
+LOG_STDOUT        | warning | You are overriding r.b with a small value or zero.
+|                 | |       | This could lead to numerically dirty solutions or divisions by zero if not tearingStrictness=veryStrict.
+LOG_STDOUT        | warning | Integration method dassl is deprecated and will be removed in OpenModelica 2.0.0. Use ida instead.
+LOG_ASSERT        | warning | [/home/nicola/.openmodelica/libraries/Modelica 4.0.0+maint.om/Fluid/Machines.mo:645:7-647:43:writable]
+|                 | |       | The following assertion has been violated in function omct_model.pump.flowCharacteristic(V_flow=0)
+|                 | |       | ((max({c[2] + 2.0 * c[3] * V_flow_nominal[1], c[2] + 2.0 * c[3] * V_flow_nominal[2], c[2] + 2.0 * c[3] * V_flow_nominal[3]}) <= -1e-60), c[2]=0, c[3]=-200000, V_flow_nominal[1]=0, V_flow_nominal[2]=0.005, V_flow_nominal[3]=0.01) --> "Wrong pump curve -- head_nominal must be monotonically decreasing with increasing V_flow_nominal"
+LOG_SUCCESS       | info    | The initialization finished successfully with 3 homotopy steps.
+LOG_STATS         | info    | ### STATISTICS ###
+|                 | |       | | timer
+|                 | |       | | |   0.00249184s          reading init.xml
+|                 | |       | | |  0.000324253s          reading info.xml
+|                 | |       | | |  0.000519646s [ 61.8%] initialization
+|                 | |       | | |     5.29e-07s [  0.1%] steps
+|                 | |       | | |      3.4e-08s [  0.0%] solver (excl. callbacks)
+|                 | |       | | |  0.000286092s [ 34.0%] creating output-file
+|                 | |       | | |    1.517e-06s [  0.2%] event-handling
+|                 | |       | | |    7.939e-06s [  0.9%] overhead
+|                 | |       | | | -0.000219003s [-26.0%] simulation
+|                 | |       | | |  0.000840855s [100.0%] total
+|                 | |       | | events
+|                 | |       | | |     0 state events
+|                 | |       | | |     0 time events
+|                 | |       | | solver: euler
+|                 | |       | | |    10 steps taken
+|                 | |       | | |    10 calls of functionODE
+|                 | |       | | |     0 evaluations of jacobian
+|                 | |       | | |     0 error test failures
+|                 | |       | | |     0 convergence test failures
+|                 | |       | | | 0s time of jacobian evaluation
+LOG_SUCCESS       | info    | The simulation finished successfully.

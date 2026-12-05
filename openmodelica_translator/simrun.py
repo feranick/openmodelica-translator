@@ -64,6 +64,11 @@ def parse_log(text: str) -> dict:
             tm = re.search(r"violated at time ([-+0-9.eE]+)", t)
             out["minmax"].append({"what": m_.group(1) if m_ else t[:200], "value": m_.group(2) if m_ else None,
                                   "t": float(tm.group(1)) if tm else None})
+        elif s == "LOG_ASSERT" and lv in ("info", "warning") and "has been violated" in t:
+            # an assertion of level warning (MSL's pump curves: "head_nominal must be monotonically decreasing",
+            # AssertionLevel.warning): OpenModelica 1.28 prints it and goes on (carbonio, 2026-12-05,
+            # fl_pump_system_curve: "The simulation finished successfully"); a failure only if the run did not finish
+            out.setdefault("assert_warnings", []).append(t)
         elif s == "LOG_ASSERT" and lv in ("error", "info", "warning") and (lv == "error" or "assert" in t.lower()
                                                                              or "violated" in t):
             out["asserts"].append(t)
@@ -90,7 +95,23 @@ def parse_log(text: str) -> dict:
             out["asserts"].append(t)
         if "Error in initialization" in t:
             out["asserts"].append(t.replace("\n", " "))
+    for t in out.pop("assert_warnings", []):
+        if out["finished"]:
+            out["warnings"].append(_assert_warning(t))
+        else:
+            out["asserts"].append(t)
     return out
+
+
+def _assert_warning(t: str) -> str:
+    """'assertion (level warning): "<message>" (<file:line>, in <where>)' from a LOG_ASSERT text."""
+    msg = re.search(r'-->\s*"(.*)"\s*$', t, re.S)
+    loc = re.search(r"\[([^\]]+?):(\d+):\d+-[^\]]*\]", t)
+    where = re.search(r"violated (in function [^\s(]+|at time [-+0-9.eE]+)", t)
+    head = f'"{msg.group(1).strip()}"' if msg else " ".join(t.split())[:300]
+    tail = ", ".join(x for x in ((f"{Path(loc.group(1)).name}:{loc.group(2)}" if loc else ""),
+                                  (where.group(1) if where else "")) if x)
+    return f"assertion (level warning): {head}" + (f" ({tail})" if tail else "")
 
 
 def _stats(t: str) -> dict:
