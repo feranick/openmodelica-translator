@@ -134,6 +134,11 @@ def parse_values(text: str) -> list:
 ERR = re.compile(r"^\[(?P<file>[^\]]*?):(?P<l0>\d+):(?P<c0>\d+)-(?P<l1>\d+):(?P<c1>\d+):\w+\]\s*"
                  r"(?P<level>Error|Warning|Notification):\s*(?P<msg>.*)$")
 CHECK = re.compile(r"has (\d+) equation\(s\) and (\d+) variable\(s\)\.\s*(\d+) of these are trivial", re.S)
+# OpenModelica 1.28 (carbonio, 2026-12-05): "The model is globally balanced with 24 equation(s) and variable(s).\n16 of
+# these are trivial equation(s)."; an unbalanced model is an error there ("Too many equations, over-determined system.
+# The model has 3 equation(s) and 2 variable(s)." / "Too few equations, under-determined system. ...")
+CHECK_BALANCED = re.compile(r"globally balanced with (\d+) equation\(s\) and variable\(s\)\.\s*(\d+) of these are "
+                            r"trivial", re.S)
 
 
 def messages(err: str, text: str = "") -> list[dict]:
@@ -321,7 +326,10 @@ def interpret_build(log: str, text: str, proc: dict) -> dict:
         errs.insert(0, "omc could not read the generated model (a translator bug: report it with model.mo)")
     chk = {}
     m = CHECK.search(check or "")
-    if m:
+    mb = None if m else CHECK_BALANCED.search(check or "")
+    if mb:
+        chk = {"equations": int(mb.group(1)), "variables": int(mb.group(1)), "trivial": int(mb.group(2))}
+    elif m:
         chk = {"equations": int(m.group(1)), "variables": int(m.group(2)), "trivial": int(m.group(3))}
         if chk["equations"] != chk["variables"]:
             errs.append(f"the model is not balanced: {chk['equations']} equations for {chk['variables']} variables")

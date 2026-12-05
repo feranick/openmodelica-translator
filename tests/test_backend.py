@@ -494,3 +494,11 @@ def test_find_omc_with_the_1_28_version_line(fake, monkeypatch):
         assert omc.find_omc()["version"] == "1.28.0-dev.beta.1.1+g7f5f8c9.cmake"
     finally:
         omc.find_omc.cache_clear()
+
+
+def test_interpret_build_omc_1_28():
+    """OpenModelica 1.28.0~dev.beta.1 (carbonio, rc_step, 2026-12-05): checkModel says 'globally balanced with 24
+    equation(s) and variable(s)' instead of 'has 24 equation(s) and 24 variable(s)'; every build was refused."""
+    log = (Path(__file__).parent / "fixtures" / "build_omc128.log").read_text()
+    r = omc.interpret_build(log, "", {"exit": 0})
+    assert r["ok"] and r["check"] == {"equations": 24, "variables": 24, "trivial": 16}
